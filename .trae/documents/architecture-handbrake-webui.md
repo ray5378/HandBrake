@@ -610,3 +610,514 @@ services:
 - 硬件加速 (如果可用)
 - 合理的并发任务数
 - 任务优先级管理
+
+## 9. 代码规范
+
+### 9.1 通用规范
+
+#### 9.1.1 格式化要求
+- **缩进**: 使用 2 个空格
+- **行宽**: 最大 100 字符
+- **换行**: 每条语句单独一行
+- **引号**: 字符串使用单引号
+
+#### 9.1.2 命名约定
+
+| 类型 | 规范 | 示例 |
+|------|------|------|
+| 变量 | camelCase | `userName`, `filePath` |
+| 常量 | UPPER_SNAKE_CASE | `MAX_CONCURRENT_JOBS` |
+| 函数 | camelCase (动词开头) | `getUserById`, `handleUpload` |
+| 类名 | PascalCase | `HandBrakeService` |
+| 组件 | PascalCase | `UserProfile`, `JobCard` |
+| 文件名 | kebab-case | `user-service.js`, `job-card.jsx` |
+| 数据库表 | snake_case (复数) | `users`, `job_tasks` |
+| API 路由 | kebab-case (名词复数) | `/api/user-accounts` |
+
+#### 9.1.3 注释规范
+```javascript
+// ✅ 正确: 使用简洁注释
+// 计算总页数
+const totalPages = Math.ceil(total / limit);
+
+// ❌ 错误: 无用注释
+// 这是一个 for 循环
+for (let i = 0; i < 10; i++) {
+  // 做点什么
+  doSomething();
+}
+```
+
+### 9.2 JavaScript/Node.js 规范
+
+#### 9.2.1 模块导入顺序
+```javascript
+// 1. Node.js 内置模块
+const fs = require('fs');
+const path = require('path');
+
+// 2. 第三方模块
+const express = require('express');
+const jwt = require('jsonwebtoken');
+
+// 3. 本地模块 (使用相对路径)
+const config = require('../config');
+const { authenticateToken } = require('../middleware/auth');
+
+// 4. 类型定义 (如果有)
+const UserModel = require('../models/user');
+
+// 排序规则: 按字母顺序排列同一级别的导入
+const { validationResult } = require('express-validator');
+const bcrypt = require('bcryptjs');
+```
+
+#### 9.2.2 错误处理
+```javascript
+// ✅ 正确: 统一错误处理格式
+async function createUser(userData) {
+  try {
+    // 业务逻辑
+    const user = await db.insert('users', userData);
+    return { success: true, data: user };
+  } catch (error) {
+    console.error('Failed to create user:', error);
+    return {
+      success: false,
+      error: error.message || '创建用户失败'
+    };
+  }
+}
+
+// ❌ 错误: 吞掉错误
+function badFunction() {
+  try {
+    doSomething();
+  } catch (e) {
+    // 什么都不做
+  }
+}
+
+// ✅ 正确: 自定义错误类型
+class ValidationError extends Error {
+  constructor(message, field) {
+    super(message);
+    this.name = 'ValidationError';
+    this.field = field;
+  }
+}
+```
+
+#### 9.2.3 异步编程
+```javascript
+// ✅ 正确: 使用 async/await
+async function getUserById(id) {
+  const user = await database.query(
+    'SELECT * FROM users WHERE id = ?',
+    [id]
+  );
+  return user;
+}
+
+// ❌ 错误: 回调地狱
+function getUserById(id, callback) {
+  database.query('SELECT * FROM users WHERE id = ?', [id], (err, user) => {
+    if (err) return callback(err);
+    callback(null, user);
+  });
+}
+```
+
+#### 9.2.4 变量声明
+```javascript
+// ✅ 正确: 使用 const 和 let
+const MAX_RETRY = 3;
+let currentCount = 0;
+
+// ❌ 错误: 使用 var
+var oldStyle = 'avoid this';
+```
+
+#### 9.2.5 函数设计
+```javascript
+// ✅ 正确: 函数保持简洁，单一职责
+function validateUserInput(data) {
+  const errors = [];
+  
+  if (!data.username) {
+    errors.push({ field: 'username', message: '用户名不能为空' });
+  }
+  
+  if (data.password && data.password.length < 6) {
+    errors.push({ field: 'password', message: '密码至少6位' });
+  }
+  
+  return errors;
+}
+
+// ❌ 错误: 函数过长，职责不清
+function doEverything(data) {
+  // 100+ 行代码
+}
+```
+
+### 9.3 React/前端规范
+
+#### 9.3.1 组件结构
+```jsx
+// ✅ 正确: 清晰的组件结构
+function UserCard({ user, onEdit, onDelete }) {
+  // 1. Hooks
+  const [isEditing, setIsEditing] = useState(false);
+  
+  // 2. 事件处理函数
+  const handleEdit = () => {
+    setIsEditing(true);
+    onEdit(user.id);
+  };
+  
+  // 3. 渲染
+  return (
+    <div className="card">
+      <h3>{user.name}</h3>
+      <p>{user.email}</p>
+      <div className="actions">
+        <button onClick={handleEdit}>编辑</button>
+        <button onClick={() => onDelete(user.id)}>删除</button>
+      </div>
+    </div>
+  );
+}
+
+// ❌ 错误: 内联函数过多
+function BadComponent() {
+  return items.map(item => (
+    <div 
+      key={item.id}
+      onClick={() => handleClick(item.id)}
+      onMouseEnter={() => setHovered(item.id)}
+    >
+      {item.name}
+    </div>
+  ));
+}
+```
+
+#### 9.3.2 Props 规范
+```jsx
+// ✅ 正确: 使用 PropTypes 或 TypeScript
+import PropTypes from 'prop-types';
+
+function JobCard({ job, onCancel, onDelete }) {
+  JobCard.propTypes = {
+    job: PropTypes.shape({
+      id: PropTypes.string.isRequired,
+      name: PropTypes.string.isRequired,
+      status: PropTypes.oneOf(['queued', 'processing', 'completed']).isRequired,
+      progress: PropTypes.number
+    }).isRequired,
+    onCancel: PropTypes.func.isRequired,
+    onDelete: PropTypes.func.isRequired
+  };
+  
+  return <div className="job-card">{/* ... */}</div>;
+}
+
+// ✅ 正确: 解构 props
+function Component({ title, description, onSubmit, disabled = false }) {
+  return <div>{/* ... */}</div>;
+}
+
+// ❌ 错误: 不使用 defaultProps 或默认值
+function Component(props) {
+  // 假设 disabled 默认为 false
+}
+```
+
+#### 9.3.3 状态管理
+```javascript
+// ✅ 正确: Zustand store 结构
+import { create } from 'zustand';
+
+const useAuthStore = create((set, get) => ({
+  user: null,
+  token: null,
+  isAuthenticated: false,
+  
+  login: async (credentials) => {
+    try {
+      const response = await api.post('/auth/login', credentials);
+      set({
+        user: response.data.user,
+        token: response.data.token,
+        isAuthenticated: true
+      });
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  },
+  
+  logout: () => {
+    set({
+      user: null,
+      token: null,
+      isAuthenticated: false
+    });
+  }
+}));
+
+// ❌ 错误: 过多 useState
+function BadComponent() {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  // ... 更多 useState
+}
+```
+
+#### 9.3.4 Hooks 规范
+```javascript
+// ✅ 正确: 自定义 Hook 提取逻辑
+function useJobs(filter) {
+  const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  
+  useEffect(() => {
+    fetchJobs(filter).then(setJobs);
+  }, [filter]);
+  
+  return { jobs, loading };
+}
+
+// ✅ 正确: 依赖数组完整
+useEffect(() => {
+  fetchUser(userId);
+}, [userId]);
+
+// ❌ 错误: 缺少依赖
+useEffect(() => {
+  fetchUser(userId);
+  // 缺少 userId 依赖
+}, []);
+```
+
+### 9.4 API 设计规范
+
+#### 9.4.1 RESTful 规范
+```javascript
+// ✅ 正确: RESTful 路由设计
+// 获取资源列表
+router.get('/users', getUsers);
+
+// 获取单个资源
+router.get('/users/:id', getUserById);
+
+// 创建资源
+router.post('/users', createUser);
+
+// 更新资源
+router.put('/users/:id', updateUser);
+router.patch('/users/:id', partialUpdateUser);
+
+// 删除资源
+router.delete('/users/:id', deleteUser);
+
+// ❌ 错误: 动词在 URL 中
+router.get('/getUsers');
+router.post('/createUser');
+router.post('/updateUser');
+router.post('/deleteUser');
+```
+
+#### 9.4.2 响应格式
+```javascript
+// ✅ 正确: 统一响应格式
+// 成功响应
+res.status(200).json({
+  success: true,
+  data: {
+    id: 'uuid',
+    name: 'User'
+  }
+});
+
+// 错误响应
+res.status(400).json({
+  success: false,
+  error: 'Validation failed',
+  details: [
+    { field: 'email', message: 'Invalid email format' }
+  ]
+});
+
+// 创建成功 (201)
+res.status(201).json({
+  success: true,
+  data: { id: 'uuid' },
+  message: 'Resource created successfully'
+});
+
+// ❌ 错误: 响应格式不一致
+res.json({ status: 'ok', result: data });
+res.json({ success: true });
+res.send('Done');
+```
+
+#### 9.4.3 HTTP 状态码
+| 状态码 | 含义 | 使用场景 |
+|--------|------|----------|
+| 200 | OK | 成功获取/更新资源 |
+| 201 | Created | 成功创建资源 |
+| 204 | No Content | 成功删除（无返回体） |
+| 400 | Bad Request | 请求参数错误 |
+| 401 | Unauthorized | 未认证 |
+| 403 | Forbidden | 无权限 |
+| 404 | Not Found | 资源不存在 |
+| 409 | Conflict | 资源冲突 |
+| 500 | Internal Server Error | 服务器错误 |
+
+### 9.5 Git 提交规范
+
+#### 9.5.1 Commit Message 格式
+```
+<type>(<scope>): <subject>
+
+<body>
+
+<footer>
+```
+
+**Type 类型:**
+- `feat`: 新功能
+- `fix`: Bug 修复
+- `docs`: 文档更新
+- `style`: 代码格式（不影响功能）
+- `refactor`: 重构
+- `perf`: 性能优化
+- `test`: 测试相关
+- `chore`: 构建/工具相关
+
+**示例:**
+```bash
+# ✅ 正确
+git commit -m "feat(jobs): add job progress tracking"
+git commit -m "fix(auth): resolve token refresh issue"
+git commit -m "docs(api): update API documentation"
+git commit -m "refactor(file): simplify file upload logic"
+
+// ❌ 错误
+git commit -m "updated code"
+git commit -m "fix bug"
+git commit -m "WIP"
+```
+
+#### 9.5.2 分支命名
+```bash
+# ✅ 正确
+feature/user-authentication
+feature/video-upload
+fix/token-refresh
+hotfix/security-patch
+release/v1.0.0
+
+# ❌ 错误
+new-feature
+fix_for_bug
+MyBranch
+```
+
+### 9.6 代码检查配置
+
+#### 9.6.1 ESLint (后端)
+```json
+{
+  "env": {
+    "node": true,
+    "es2021": true
+  },
+  "extends": ["eslint:recommended"],
+  "parserOptions": {
+    "ecmaVersion": 2021,
+    "sourceType": "module"
+  },
+  "rules": {
+    "indent": ["error", 2],
+    "quotes": ["error", "single"],
+    "semi": ["error", "always"],
+    "no-unused-vars": "warn",
+    "no-console": "off",
+    "prefer-const": "error",
+    "no-var": "error"
+  }
+}
+```
+
+#### 9.6.2 ESLint (前端 React)
+```json
+{
+  "env": {
+    "browser": true,
+    "es2021": true
+  },
+  "extends": [
+    "eslint:recommended",
+    "plugin:react/recommended"
+  ],
+  "parserOptions": {
+    "ecmaFeatures": {
+      "jsx": true
+    },
+    "ecmaVersion": 2021,
+    "sourceType": "module"
+  },
+  "plugins": ["react"],
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "react/prop-types": "warn",
+    "indent": ["error", 2],
+    "quotes": ["error", "single"],
+    "semi": ["error", "always"]
+  },
+  "settings": {
+    "react": {
+      "version": "detect"
+    }
+  }
+}
+```
+
+#### 9.6.3 Prettier 配置
+```json
+{
+  "semi": true,
+  "singleQuote": true,
+  "tabWidth": 2,
+  "trailingComma": "none",
+  "printWidth": 100,
+  "arrowParens": "avoid",
+  "endOfLine": "lf"
+}
+```
+
+### 9.7 代码审查清单
+
+#### 9.7.1 PR 提交前自检
+- [ ] 代码符合格式化规范
+- [ ] ESLint 检查通过
+- [ ] 所有测试通过
+- [ ] 导入了必要的依赖
+- [ ] 没有硬编码的敏感信息
+- [ ] API 响应格式一致
+- [ ] 错误处理完整
+- [ ] 注释清晰（必要时）
+- [ ] 提交信息符合规范
+
+#### 9.7.2 Code Review 重点
+- **安全性**: 是否有 SQL 注入、XSS、CSRF 风险
+- **性能**: 是否有 N+1 查询、不必要的重渲染
+- **可维护性**: 代码是否清晰、职责是否单一
+- **测试覆盖**: 关键逻辑是否有测试
+- **边界情况**: 错误处理是否完整
